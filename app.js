@@ -58,7 +58,8 @@ const ICONS = {
   "Avista": ["#0EA5E9", '<rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>']
 };
 
-let items = [], tipo = "out", editId = null, editCardId = null, filtroTipo = "all", buscaLancTxt = "";
+let items = [], tipo = "out", editId = null, editCardId = null, filtroTipo = "all", buscaLancTxt = "", diaFiltro = null;
+const notasKeyAtual = () => diaFiltro || mkey();
 let catManual = false;
 let ref = new Date(); ref.setDate(1);
 let notasMes = null, metaMensal = 0, fixos = [], gerado = {}, cartoes = [];
@@ -230,52 +231,60 @@ function formatarLinhaNota(item, parcTagOverride) {
   return `${titulo}${parcTag}${sufixoCartao} — R$ ${valorFmt}`;
 }
 
-function espelharNoBlocoDeNotas(mesKey, linha) {
+function espelharNoBlocoDeNotas(mesKey, linha, dataCompleta) {
   if (!mesKey || !linha) return;
-  try {
-    const atual = (notasMes === mesKey)
-      ? ta.value
-      : (localStorage.getItem("notas:" + mesKey) || "");
-    const novo = atual.trim() ? `${atual.trimEnd()}\n${linha}` : linha;
-    localStorage.setItem("notas:" + mesKey, novo);
-    if (notasMes === mesKey) {
-      ta.value = novo;
-      renderNotasHighlight();
-      renderBuscaNotas();
-    }
-  } catch (e) {}
-}
+  const chaves = [mesKey];
+  if (dataCompleta && dataCompleta.length === 10) chaves.push(dataCompleta);
 
-function removerLinhaDoBlocoDeNotas(item) {
-  if (!item || !item.data) return;
-  const mesKey = item.data.slice(0, 7);
-  const esperado = formatarLinhaNota(item).trim();
-  const valorFmt = item.valor.toFixed(2).replace(".", ",");
-  const titulo = (item.desc || item.cat || "").trim();
-  try {
-    const atual = (notasMes === mesKey)
-      ? ta.value
-      : (localStorage.getItem("notas:" + mesKey) || "");
-    if (!atual) return;
-    const linhas = atual.split("\n");
-    let idx = linhas.findIndex(l => l.trim() === esperado);
-    if (idx === -1 && titulo) {
-      idx = linhas.findIndex(l => l.includes(titulo) && l.includes(`R$ ${valorFmt}`));
-    }
-    if (idx === -1) {
-      idx = linhas.findIndex(l => l.includes(`R$ ${valorFmt}`));
-    }
-    if (idx > -1) {
-      linhas.splice(idx, 1);
-      const novo = linhas.join("\n");
-      localStorage.setItem("notas:" + mesKey, novo);
-      if (notasMes === mesKey) {
+  chaves.forEach(ch => {
+    try {
+      const atual = (notasMes === ch)
+        ? ta.value
+        : (localStorage.getItem("notas:" + ch) || "");
+      const novo = atual.trim() ? `${atual.trimEnd()}\n${linha}` : linha;
+      localStorage.setItem("notas:" + ch, novo);
+      if (notasMes === ch) {
         ta.value = novo;
         renderNotasHighlight();
         renderBuscaNotas();
       }
-    }
-  } catch (e) {}
+    } catch (e) {}
+  });
+}
+
+function removerLinhaDoBlocoDeNotas(item) {
+  if (!item || !item.data) return;
+  const chaves = [item.data.slice(0, 7), item.data];
+  const esperado = formatarLinhaNota(item).trim();
+  const valorFmt = item.valor.toFixed(2).replace(".", ",");
+  const titulo = (item.desc || item.cat || "").trim();
+
+  chaves.forEach(ch => {
+    try {
+      const atual = (notasMes === ch)
+        ? ta.value
+        : (localStorage.getItem("notas:" + ch) || "");
+      if (!atual) return;
+      const linhas = atual.split("\n");
+      let idx = linhas.findIndex(l => l.trim() === esperado);
+      if (idx === -1 && titulo) {
+        idx = linhas.findIndex(l => l.includes(titulo) && l.includes(`R$ ${valorFmt}`));
+      }
+      if (idx === -1) {
+        idx = linhas.findIndex(l => l.includes(`R$ ${valorFmt}`));
+      }
+      if (idx > -1) {
+        linhas.splice(idx, 1);
+        const novo = linhas.join("\n");
+        localStorage.setItem("notas:" + ch, novo);
+        if (notasMes === ch) {
+          ta.value = novo;
+          renderNotasHighlight();
+          renderBuscaNotas();
+        }
+      }
+    } catch (e) {}
+  });
 }
 
 function materializar(key) {
@@ -555,14 +564,25 @@ function render() {
   materializar(key);
   $("mes").textContent = ref.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
 
-  if (notasMes !== key) {
-    notasMes = key;
+  const nomeMes = ref.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+  $("mes").textContent = diaFiltro
+    ? `${diaFiltro.slice(8, 10)} de ${nomeMes}`
+    : nomeMes;
+
+  const nKey = notasKeyAtual();
+  if (notasMes !== nKey) {
+    notasMes = nKey;
     let nv = null;
     try {
-      nv = localStorage.getItem("notas:" + key);
-      if (nv === null && key === hojeStr.slice(0, 7)) nv = localStorage.getItem("notas");
+      nv = localStorage.getItem("notas:" + nKey);
+      if (nv === null && nKey === hojeStr.slice(0, 7)) nv = localStorage.getItem("notas");
     } catch (e) {}
     ta.value = nv || "";
+    if (ta.placeholder !== undefined) {
+      ta.placeholder = diaFiltro
+        ? `Entradas e saídas do dia ${diaFiltro.slice(8, 10)}/${diaFiltro.slice(5, 7)} aparecem aqui...`
+        : "Entradas e saídas do mês aparecem aqui automaticamente...";
+    }
     renderNotasHighlight();
     if ($("buscaNotas")) renderBuscaNotas();
   }
@@ -645,6 +665,7 @@ function render() {
   /* Lista de lançamentos com filtro por tipo e busca */
   const qLanc = buscaLancTxt.trim().toLowerCase();
   const vis = mes.filter(i => {
+    if (diaFiltro && i.data !== diaFiltro) return false;
     if (filtroTipo === "sv" && i.tipo !== "sv" && i.tipo !== "rs") return false;
     if (filtroTipo !== "all" && filtroTipo !== "sv" && i.tipo !== filtroTipo) return false;
     if (qLanc) {
@@ -1027,7 +1048,7 @@ function criarParcelasOuItem({ v, desc, cat, base, cardId, n }) {
       ...(n > 1 ? { parc: (k + 1) + "/" + n } : {})
     };
     items.push(novoItem);
-    espelharNoBlocoDeNotas(itemMesKey, formatarLinhaNota(novoItem));
+    espelharNoBlocoDeNotas(itemMesKey, formatarLinhaNota(novoItem), novoItem.data);
   }
   return { faturaParts, virouFatura, cObjSave };
 }
@@ -1079,7 +1100,7 @@ $("salvar").onclick = () => {
       }
       delete upd.somaSaldo;
       items[idx] = upd;
-      espelharNoBlocoDeNotas(base.slice(0, 7), formatarLinhaNota(upd));
+      espelharNoBlocoDeNotas(base.slice(0, 7), formatarLinhaNota(upd), base);
     }
     editId = null;
     save();
@@ -1169,8 +1190,8 @@ $("fltPills").onclick = e => {
   render();
 };
 
-$("prev").onclick = () => { ref.setMonth(ref.getMonth() - 1); render(); };
-$("next").onclick = () => { ref.setMonth(ref.getMonth() + 1); render(); };
+$("prev").onclick = () => { diaFiltro = null; ref.setMonth(ref.getMonth() - 1); render(); };
+$("next").onclick = () => { diaFiltro = null; ref.setMonth(ref.getMonth() + 1); render(); };
 
 /* Bloco de notas (caderno livre com destaque verde/vermelho + busca nas anotações) */
 const ta = $("notas");
@@ -2200,10 +2221,41 @@ if ($("heroMeta")) {
 }
 
 /* Seletor de mês */
+function renderDiasMp() {
+  const mesIdx = ref.getMonth();
+  const key = mpAno + "-" + pad(mesIdx + 1);
+  const totalDias = new Date(mpAno, mesIdx + 1, 0).getDate();
+  const hjStr = hoje();
+  const mesLabel = new Date(mpAno, mesIdx, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+  if ($("mpDiasTitulo")) $("mpDiasTitulo").textContent = `Dias de ${mesLabel}`;
+
+  const diasComItem = new Set(items.filter(i => i.data && i.data.startsWith(key)).map(i => i.data));
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith("notas:" + key + "-") && (localStorage.getItem(k) || "").trim()) {
+        diasComItem.add(k.slice(6));
+      }
+    }
+  } catch (e) {}
+
+  let html = "";
+  for (let d = 1; d <= totalDias; d++) {
+    const dataStr = `${key}-${pad(d)}`;
+    const cls = [
+      diaFiltro === dataStr ? "on" : "",
+      dataStr === hjStr ? "hoje" : "",
+      diasComItem.has(dataStr) ? "tem-reg" : ""
+    ].filter(Boolean).join(" ");
+    html += `<button type="button" data-d="${dataStr}" class="${cls}">${d}</button>`;
+  }
+  if ($("mpDiasGrid")) $("mpDiasGrid").innerHTML = html;
+}
 function renderMp() {
   if (document.activeElement !== $("mpAno")) $("mpAno").value = mpAno;
   const hj = new Date();
   $("mpGrid").innerHTML = MESES.map((m, i) => `<button data-m='${i}' class='${(ref.getFullYear() === mpAno && ref.getMonth() === i) ? "on" : ""} ${(hj.getFullYear() === mpAno && hj.getMonth() === i) ? "hoje" : ""}'>${m}</button>`).join("");
+  renderDiasMp();
 }
 $("mes").onclick = () => { mpAno = ref.getFullYear(); renderMp(); $("dlgMes").showModal(); };
 $("mpPrev").onclick = () => { mpAno--; renderMp(); };
@@ -2216,12 +2268,30 @@ $("mpGrid").onclick = e => {
   const b = e.target.closest("button[data-m]");
   if (!b) return;
   ref = new Date(mpAno, +b.dataset.m, 1);
-  $("dlgMes").close();
+  diaFiltro = null;
+  renderMp();
   render();
 };
+if ($("mpDiasGrid")) {
+  $("mpDiasGrid").onclick = e => {
+    const b = e.target.closest("button[data-d]");
+    if (!b) return;
+    diaFiltro = b.dataset.d;
+    $("dlgMes").close();
+    render();
+  };
+}
+if ($("mpVerMesTodo")) {
+  $("mpVerMesTodo").onclick = () => {
+    diaFiltro = null;
+    $("dlgMes").close();
+    render();
+  };
+}
 $("mpHoje").onclick = () => {
   const d = new Date();
   ref = new Date(d.getFullYear(), d.getMonth(), 1);
+  diaFiltro = hoje();
   $("dlgMes").close();
   render();
 };

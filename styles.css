@@ -547,23 +547,23 @@ h2 { font: 800 19px "Bricolage Grotesque", sans-serif; margin: 32px 4px 12px; le
   position: fixed;
   right: max(18px, calc(50% - 262px));
   bottom: calc(20px + env(safe-area-inset-bottom, 0px));
-  width: 58px;
-  height: 58px;
+  width: 60px;
+  height: 60px;
   padding: 0;
   display: grid;
   place-items: center;
   background: var(--card);
   color: var(--btn);
-  border: 2.5px solid var(--btn);
-  border-radius: 50%;
-  font: 700 32px/1 Figtree, sans-serif;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, .22);
+  border: 1.5px solid var(--line);
+  border-radius: 18px;
+  font: 300 36px/1 Figtree, sans-serif;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .14), 0 2px 6px rgba(0, 0, 0, .06);
   cursor: pointer;
-  transition: transform .15s, background .15s, color .15s, border-color .15s;
+  transition: transform .15s, background .15s, color .15s, border-color .15s, box-shadow .15s;
 }
 .fab:hover {
-  background: var(--btn);
-  color: #fff;
+  background: var(--soft);
+  border-color: var(--btn);
 }
 .fab:active {
   transform: scale(.93);
@@ -1806,3 +1806,47 @@ dialog.pipo-dlg::backdrop {
   display: grid;
   place-items: center;
 }
+
+/* Grade de dias dentro do seletor de mês */
+.mp-dias-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  padding: 0 2px;
+}
+.mp-dias-head small {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--mute);
+  text-transform: capitalize;
+}
+.mp-dias-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+.mp-dias-grid button {
+  position: relative;
+  border: 1.5px solid transparent;
+  background: var(--soft);
+  color: var(--ink);
+  border-radius: 12px;
+  padding: 9px 0;
+  font: 600 13.5px Figtree, sans-serif;
+  cursor: pointer;
+}
+.mp-dias-grid button.hoje { border-color: var(--btn); }
+.mp-dias-grid button.on { background: var(--btn); color: #fff; }
+.mp-dias-grid button.tem-reg::after {
+  content: "";
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--in);
+}
+.mp-dias-grid button.on.tem-reg::after { background: #fff; }
